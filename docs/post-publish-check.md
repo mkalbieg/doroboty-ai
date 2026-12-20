@@ -44,17 +44,19 @@ The recovery screen („Coś poszło nie tak”) must never appear during these 
 
 ## Result record
 
-| Field                                         | Value                            |
-| --------------------------------------------- | -------------------------------- |
-| Published URL                                 |                                  |
-| Commit (short hash)                           |                                  |
-| Time published                                |                                  |
-| Tester (default: repository owner `mkalbieg`) |                                  |
-| Browser and version                           |                                  |
-| Steps 1–12 all passed                         | yes / no                         |
-| Optional steps 13–14                          | passed / not run / failed        |
-| Crash code, if any                            |                                  |
-| Decision                                      | announce / roll back / fix first |
+| Field                                         | Value                                                                                                                      |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Published URL                                 | https://doroboty-ai-eta-six.vercel.app (Vercel production, project `doroboty-ai`)                                          |
+| Commit (short hash)                           | 40ed943 plus uncommitted local changes (deployed from the working directory, not from `main`; hash not verified on Vercel) |
+| Time published                                | 2026-12-20 (about 18:10 local)                                                                                             |
+| Tester (default: repository owner `mkalbieg`) | Claude (Claude Code session) in the built-in browser, on behalf of the repository owner                                    |
+| Browser and version                           | Chrome 156.0.8078.129 (built-in browser pane, not a private window)                                                        |
+| Steps 1–12 all passed                         | yes                                                                                                                        |
+| Optional steps 13–14                          | passed                                                                                                                     |
+| Crash code, if any                            | none; recovery screen never appeared                                                                                       |
+| Decision                                      | announce                                                                                                                   |
+
+Notes: in step 10 the export was captured in the page and the import file input was driven by script, not through the OS file picker. Step 12 checked page overflow at 375 px; the full application journey ran at desktop width. Observations that do not block: the „Podsumowanie" heading breaks mid-word at 1024 px, and at 375 px the header shows only „Moje konto". Test data was removed with „Resetuj scenariusz" afterwards.
 
 ## Limits
 
