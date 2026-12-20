@@ -13,7 +13,6 @@ import {
   Building2,
   Settings,
   LayoutDashboard,
-  ChartColumn,
 } from "lucide-react";
 import { BrandMark } from "@/features/public/brand-mark";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -65,7 +64,6 @@ const employerNav = [
   ["/app", "Przegląd", LayoutDashboard],
   ["/app/oferty", "Moje oferty", BriefcaseBusiness],
   ["/app/kandydaci", "Kandydaci", Users],
-  ["/app/pomiar", "Pomiar przykładów", ChartColumn],
   ["/app/organizacja", "Organizacja", Building2],
 ] as const;
 export function Shell() {
