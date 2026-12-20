@@ -2,8 +2,22 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ApplicationRecord } from "./application-record";
-import { nextStages, stageLabels, type Application } from "./model";
+import {
+  nextStages,
+  reviewable,
+  scoreHidden,
+  stageLabels,
+  type Application,
+  type Stage,
+} from "./model";
+import { ReviewForm } from "./contribution-card";
 import { usePrototype } from "./store";
+
+// Button captions that differ from the status the button saves.
+const actionLabels: Partial<Record<Stage, string>> = {
+  interview_invited: "Zaproś na rozmowę",
+  rejected: "Odrzuć aplikację",
+};
 
 export function RecruitingApplication({ application }: { application: Application }) {
   const { state, run } = usePrototype();
@@ -13,6 +27,7 @@ export function RecruitingApplication({ application }: { application: Applicatio
   const pendingFocus = useRef(false);
   const company = state.companies.find((item) => item.id === application.companyId);
   const availableStages = nextStages[application.stage];
+  const inviteWaitsForReview = scoreHidden(application);
 
   useLayoutEffect(() => {
     if (pendingFocus.current) {
@@ -34,22 +49,32 @@ export function RecruitingApplication({ application }: { application: Applicatio
             <>
               <p className="record-caption">Notatka zapisze się w historii po zmianie etapu.</p>
               <div className="record-actions">
-                {availableStages.map((stage) => (
-                  <Button
-                    key={stage}
-                    variant={stage === "rejected" ? "outline" : "default"}
-                    onClick={() => {
-                      if (run({ type: "stage", applicationId: application.id, stage, note })) {
-                        setNote("");
-                        setAnnouncement(`Zapisano etap: ${stageLabels[stage]}.`);
-                        pendingFocus.current = true;
-                      }
-                    }}
-                  >
-                    {stageLabels[stage]}
-                  </Button>
-                ))}
+                {availableStages.map((stage) => {
+                  const blocked = stage === "interview_invited" && inviteWaitsForReview;
+                  return (
+                    <Button
+                      key={stage}
+                      variant={stage === "rejected" ? "outline" : "default"}
+                      disabled={blocked}
+                      aria-describedby={blocked ? "invite-blocked-hint" : undefined}
+                      onClick={() => {
+                        if (run({ type: "stage", applicationId: application.id, stage, note })) {
+                          setNote("");
+                          setAnnouncement(`Zapisano etap: ${stageLabels[stage]}.`);
+                          pendingFocus.current = true;
+                        }
+                      }}
+                    >
+                      {actionLabels[stage] ?? stageLabels[stage]}
+                    </Button>
+                  );
+                })}
               </div>
+              {inviteWaitsForReview ? (
+                <p className="record-caption" id="invite-blocked-hint">
+                  Zaproszenie będzie dostępne po zapisaniu oceny przykładu pracy z AI.
+                </p>
+              ) : null}
             </>
           ) : (
             <p className="record-caption">
@@ -58,6 +83,18 @@ export function RecruitingApplication({ application }: { application: Applicatio
           )
         }
       >
+        <ReviewForm
+          application={application}
+          canReview={reviewable(application.stage)}
+          onSave={(value) => {
+            const saved = run({ type: "review", applicationId: application.id, ...value });
+            if (saved)
+              setAnnouncement(
+                "Zapisano ocenę przykładu pracy z AI. Match Score jest już widoczny.",
+              );
+            return saved;
+          }}
+        />
         {availableStages.length > 0 ? (
           <>
             <h3>
