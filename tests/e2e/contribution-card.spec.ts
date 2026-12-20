@@ -76,7 +76,8 @@ test("candidate adds a contribution card, employer rates it blind to the match s
   await page.reload();
   await expect(page.locator(".record-stage")).toContainText("Zaproszenie na rozmowę");
 
-  await page.getByRole("link", { name: "Pomiar przykładów", exact: true }).click();
+  // The measurement page is no longer in the employer navigation; open it by route.
+  await page.goto("/#/app/pomiar");
   await expect(page.getByText("1 z 2 zgłoszeń", { exact: false })).toBeVisible();
   await expect(page.getByText("Mała próba (n = 0).").first()).toBeVisible();
 });

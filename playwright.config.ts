@@ -13,7 +13,11 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: "npm run preview -- --port 3106",
+    // Rebuild without the analytics token so journeys never depend on a local .env.local
+    // and keep asserting that the app makes no external requests.
+    command: "npx vite build && npm run preview -- --port 3106",
+    env: { VITE_POSTHOG_PROJECT_TOKEN: "" },
+    timeout: 180_000,
     url: "http://127.0.0.1:3106",
     reuseExistingServer: false,
   },
