@@ -1,6 +1,6 @@
 # Post-publish check
 
-Run this right after publishing a build of the static app, before telling anyone the link. It takes about 10 minutes, needs no account and changes nothing outside the tester's own browser: all data is synthetic and lives in that browser's localStorage. Hosting is not decided yet, so the plan is provider independent. Replace `<URL>` with the published address.
+Run this right after publishing a build of the static app, before telling anyone the link. It takes about 10 minutes, needs no account and changes nothing outside the tester's own browser: all data is synthetic and lives in that browser's localStorage. Hosting is GitHub Pages (see [operations.md](operations.md)); the steps themselves do not depend on the provider. Replace `<URL>` with the published address (`https://mkalbieg.github.io/doroboty-ai/` after the one-time setup).
 
 Record the result in the table at the end. A failed required step means: do not announce the link, and roll back or fix first (see _If a step fails_).
 
@@ -39,25 +39,25 @@ The recovery screen („Coś poszło nie tak”) must never appear during these 
 ## If a step fails
 
 - Steps 1–5 and 9–11 point to the hosting setup (HTTPS, file paths, caching of an old build). Fix the hosting and publish again.
-- Steps 6–8 and 12 point to the build. Roll back to the previous known-good commit (the rollback procedure is still to be written once hosting is chosen) and fix the issue in the repository first.
+- Steps 6–8 and 12 point to the build. Roll back to the previous known-good commit by running the publish workflow with that commit (see [operations.md](operations.md#rolling-back)) and fix the issue in the repository first.
 - Do not announce the link until every required step passes on the published address.
 
 ## Result record
 
-| Field                 | Value                            |
-| --------------------- | -------------------------------- |
-| Published URL         |                                  |
-| Commit (short hash)   |                                  |
-| Time published        |                                  |
-| Tester                |                                  |
-| Browser and version   |                                  |
-| Steps 1–12 all passed | yes / no                         |
-| Optional steps 13–14  | passed / not run / failed        |
-| Crash code, if any    |                                  |
-| Decision              | announce / roll back / fix first |
+| Field                                         | Value                            |
+| --------------------------------------------- | -------------------------------- |
+| Published URL                                 |                                  |
+| Commit (short hash)                           |                                  |
+| Time published                                |                                  |
+| Tester (default: repository owner `mkalbieg`) |                                  |
+| Browser and version                           |                                  |
+| Steps 1–12 all passed                         | yes / no                         |
+| Optional steps 13–14                          | passed / not run / failed        |
+| Crash code, if any                            |                                  |
+| Decision                                      | announce / roll back / fix first |
 
 ## Limits
 
 - This is a manual smoke check of one build in one browser. It does not replace `npm run check`, which already covers these journeys in Chromium against a local preview, and it does not prove capacity, long-term availability or behaviour in other browsers.
 - It cannot be automated against production in this repository without a test hook; the Playwright suite runs only against `vite preview` on port 3106.
-- Until hosting exists this plan has never been run against a published address.
+- Nothing has been published yet, so this plan has never been run against a published address.

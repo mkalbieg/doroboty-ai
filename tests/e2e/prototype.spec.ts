@@ -251,6 +251,26 @@ test("storage denial keeps the app usable and offers export", async ({ page }) =
   await page.goto("/#/app/profil");
   await expect(page.getByLabel("Imię i nazwisko")).toHaveValue("Anna Kowalska");
 });
+test("a change made in another tab is adopted instead of being overwritten", async ({
+  page,
+  context,
+}) => {
+  await choose(page, "Anna Kowalska");
+  await page.goto("/#/app/profil");
+  await expect(page.getByLabel("Imię i nazwisko")).toHaveValue("Anna Kowalska");
+  const other = await context.newPage();
+  await choose(other, "Marek Nowak");
+  await other.goto("/#/app/profil");
+  await expect(page.getByText("Dane zostały zmienione w innej karcie")).toBeVisible();
+  await expect(page.getByLabel("Imię i nazwisko")).toHaveValue("Marek Nowak");
+  const stored = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), STORAGE_KEY);
+  expect(stored.activePersonId).toBe(
+    await other.evaluate(
+      (key) => JSON.parse(localStorage.getItem(key)!).activePersonId,
+      STORAGE_KEY,
+    ),
+  );
+});
 test("map, hash deep links and unknown records work without external requests", async ({
   page,
 }) => {
