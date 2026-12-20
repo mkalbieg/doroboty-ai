@@ -45,3 +45,21 @@ Run `npm run design-system:dev` for the reference catalog/listing/offer (port 89
 - npm run dev never installs browser binaries or system tools. Browser tests require a provisioned Playwright Chromium; if missing, report it. Do not install OS dependencies automatically.
 - Check mobile/desktop, keyboard access, error states and data recovery.
 - Report what actually ran. Local checks do not prove CI, publishing or human approval.
+
+<!-- posthog:setup:start -->
+
+## PostHog
+
+This folder sends data to PostHog project 409586 on https://eu.posthog.com, set in `posthog.json`. Start PostHog tasks with these commands:
+
+- Adding tracking for a new feature: `hog skills read instrument-product-analytics`
+- Feature flags and experiments: `hog skills read instrument-feature-flags`, `hog skills read instrument-experiments`
+- Debugging errors (error tracking): `hog skills read instrument-error-tracking`
+- Logs, metrics, and tracing (APM): `hog skills read instrument-logs`, `hog skills read instrument-metrics`, `hog skills read instrument-tracing`
+- Querying data from other tools (data warehouse): `hog skills read instrument-data-warehouse`
+- Tracking how agents use an MCP server (MCP analytics): `hog skills read instrument-mcp-analytics`
+- Checking metrics or answering product questions: pass the HogQL on stdin, as in `hog query run - < query.sql` (see `hog skills search query data` for how to write HogQL)
+- Sending PostHog's browser requests through the app's own domain (reverse proxy): `hog skills read instrument-reverse-proxy`
+- Anything else: `hog skills search <keywords>`
+
+<!-- posthog:setup:end -->

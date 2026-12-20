@@ -67,7 +67,7 @@ const employerNav = [
   ["/app/organizacja", "Organizacja", Building2],
 ] as const;
 export function Shell() {
-  const { state, issue, error, clearError } = usePrototype();
+  const { state, issue, notice, error, clearError } = usePrototype();
   const person = currentPerson(state);
   const { pathname } = useLocation();
   const workspace = pathname.startsWith("/app") && person;
@@ -100,6 +100,7 @@ export function Shell() {
           </Notice>
         )}
       </>
+      {notice && <Notice>{notice}</Notice>}
       {error && (
         <p className="prototype-error" role="alert">
           {error}

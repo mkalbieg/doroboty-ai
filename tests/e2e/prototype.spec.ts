@@ -145,7 +145,7 @@ test("published job → saved offer/draft → submitted application → employer
     .getByLabel("Notatka rekrutacyjna (widoczna pracodawcy)")
     .fill("Notatka pracodawcy — tylko panel firmy.");
   await page.getByRole("button", { name: "W przeglądzie", exact: true }).click();
-  for (const label of ["Zaproszenie na rozmowę", "Pierwsza rozmowa odbyta", "Kolejny etap"])
+  for (const label of ["Zaproś na rozmowę", "Pierwsza rozmowa odbyta", "Kolejny etap"])
     await page.getByRole("button", { name: label, exact: true }).click();
   await page.reload();
   await expect(page.getByRole("button", { name: "Zatrudnienie", exact: true })).toBeVisible();
@@ -250,6 +250,26 @@ test("storage denial keeps the app usable and offers export", async ({ page }) =
   await expect(page.getByRole("status")).toContainText("Wyeksportuj");
   await page.goto("/#/app/profil");
   await expect(page.getByLabel("Imię i nazwisko")).toHaveValue("Anna Kowalska");
+});
+test("a change made in another tab is adopted instead of being overwritten", async ({
+  page,
+  context,
+}) => {
+  await choose(page, "Anna Kowalska");
+  await page.goto("/#/app/profil");
+  await expect(page.getByLabel("Imię i nazwisko")).toHaveValue("Anna Kowalska");
+  const other = await context.newPage();
+  await choose(other, "Marek Nowak");
+  await other.goto("/#/app/profil");
+  await expect(page.getByText("Dane zostały zmienione w innej karcie")).toBeVisible();
+  await expect(page.getByLabel("Imię i nazwisko")).toHaveValue("Marek Nowak");
+  const stored = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), STORAGE_KEY);
+  expect(stored.activePersonId).toBe(
+    await other.evaluate(
+      (key) => JSON.parse(localStorage.getItem(key)!).activePersonId,
+      STORAGE_KEY,
+    ),
+  );
 });
 test("map, hash deep links and unknown records work without external requests", async ({
   page,
@@ -370,7 +390,8 @@ for (const width of [1440, 375]) {
     const form = page.locator("main form");
     const answer = page.getByLabel("Dlaczego pasujesz do tej roli?");
     await expect(answer).toHaveValue(draft.answer);
-    await expect(form.getByRole("textbox")).toHaveCount(1);
+    // The answer plus the five optional contribution-card fields; no notes editor.
+    await expect(form.getByRole("textbox")).toHaveCount(6);
     await expect(page.getByLabel("Twoje notatki do aplikacji (opcjonalnie)")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Przygotuj propozycję z AI" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Użyj propozycji" })).toHaveCount(0);
@@ -389,6 +410,11 @@ for (const width of [1440, 375]) {
       ),
     ).toBe(true);
     await answer.focus();
+    // Tab order: answer → five optional contribution-card fields → approval → actions.
+    await page.keyboard.press("Tab");
+    await expect(page.getByLabel(/Co zrobiłeś\(aś\) Ty, a co zrobił agent/)).toBeFocused();
+    for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
+    await expect(page.getByLabel(/Co zrobiłbyś\(abyś\) teraz inaczej/)).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("checkbox")).toBeFocused();
     await page.keyboard.press("Tab");
@@ -397,9 +423,7 @@ for (const width of [1440, 375]) {
     await expect(page.getByRole("button", { name: "Zapisz szkic", exact: true })).toBeFocused();
     const editedAnswer = "Moja poprawiona odpowiedź opisuje doświadczenie potrzebne w tej roli.";
     await answer.fill(editedAnswer);
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
+    for (let i = 0; i < 8; i++) await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("status")).toHaveText("Szkic został zapisany.");
     expect(
@@ -418,7 +442,7 @@ for (const width of [1440, 375]) {
       fullPage: true,
     });
     await answer.focus();
-    await page.keyboard.press("Tab");
+    for (let i = 0; i < 6; i++) await page.keyboard.press("Tab"); // five card fields, then approval
     await page.keyboard.press("Space");
     await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
@@ -732,7 +756,7 @@ test("process sheet keeps notes across keyboard tabs and saves stage history wit
   await page.reload();
   await expect(page.locator(".process-timeline")).toContainText(text);
   await note.fill("Zakończenie przykładowego procesu.");
-  await page.getByRole("button", { name: "Proces zakończony", exact: true }).click();
+  await page.getByRole("button", { name: "Odrzuć aplikację", exact: true }).click();
   await expect(page.locator(".record-stage")).toBeFocused();
   await expect(note).toHaveCount(0);
   await expect(page.locator(".record-actions")).toHaveCount(0);

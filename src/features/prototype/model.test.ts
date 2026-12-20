@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialState, transition, stateSchema, type State } from "./model";
+import { initialState, transition, stateSchema, scoreHidden, type State } from "./model";
 const time = "2026-11-03T10:00:00.000Z";
 function as(state: State, id: string) {
   return transition(state, { type: "select_person", id });
@@ -137,5 +137,131 @@ describe("coherent browser scenario", () => {
     expect(() =>
       transition(state, { type: "publish", job: { ...updated, salaryMin: 500, salaryMax: 1 } }),
     ).toThrow();
+  });
+});
+
+describe("contribution card", () => {
+  const card = {
+    own: "Sam przygotowałem model danych, agent napisał testy.",
+    decision: "Wybrałem prostszy podział, bo skracał wdrożenie o tydzień.",
+    verification: "Porównywałem wyniki agenta z ręcznym przykładem po każdej zmianie.",
+    mistake: "Pominąłem przypadek pustego pola, zauważyłem go w teście.",
+    differently: "Zacząłbym od testów, zanim poproszę agenta o kod.",
+  };
+  function withCard(contribution: Record<string, string> = card) {
+    const s = as(initialState(), "candidate-anna");
+    return transition(
+      s,
+      {
+        type: "submit",
+        jobId: s.jobs[0].id,
+        notes: "",
+        generated: "",
+        answer: "Approved application with sufficient context.",
+        consent: true,
+        contribution: contribution as typeof card,
+      },
+      time,
+      "application-anna",
+    );
+  }
+  const review = {
+    type: "review" as const,
+    applicationId: "application-anna",
+    own: 3,
+    verification: 2,
+    honesty: 3,
+    believed: "yes" as const,
+  };
+  it("stores a complete card and keeps the application valid without one", () => {
+    expect(withCard().applications.at(-1)!.contribution).toEqual(card);
+    expect(submitted().applications.at(-1)!.contribution).toBeUndefined();
+    const empty = withCard({
+      own: "",
+      decision: "",
+      verification: "",
+      mistake: "",
+      differently: "",
+    });
+    expect(empty.applications.at(-1)!.contribution).toBeUndefined();
+  });
+  it("rejects a too short answer but accepts empty ones", () => {
+    expect(() => withCard({ ...card, mistake: "za krótko" })).toThrow();
+    expect(withCard({ ...card, mistake: "" }).applications.at(-1)!.contribution!.mistake).toBe("");
+  });
+  it("hides the match score until the employer saves a review, once, before the invitation", () => {
+    let s = as(withCard(), "employer-brightlabs");
+    const a = () => s.applications.at(-1)!;
+    expect(scoreHidden(a())).toBe(true);
+    s = transition(s, review, time);
+    expect(scoreHidden(a())).toBe(false);
+    expect(a().review).toMatchObject({ own: 3, verification: 2, honesty: 3, believed: "yes" });
+    expect(() => transition(s, review, time)).toThrow("już zapisana");
+  });
+  it("does not rate cards that do not exist, wrong scores or other roles", () => {
+    expect(() => transition(as(submitted(), "employer-brightlabs"), review, time)).toThrow(
+      "przykładu pracy",
+    );
+    const s = as(withCard(), "employer-brightlabs");
+    expect(() => transition(s, { ...review, own: 4 }, time)).toThrow();
+    expect(() => transition(as(withCard(), "candidate-anna"), review, time)).toThrow("pracodawcy");
+  });
+  it("locks the review after the employer invites the candidate", () => {
+    let s = as(withCard(), "employer-brightlabs");
+    s = transition(s, review, time);
+    s = transition(
+      s,
+      { type: "stage", applicationId: "application-anna", stage: "interview_invited", note: "" },
+      time,
+    );
+    expect(() => transition(s, review, time)).toThrow();
+  });
+  it("lets the employer invite straight from a submitted application", () => {
+    let s = as(initialState(), "employer-brightlabs");
+    s = transition(
+      s,
+      { type: "stage", applicationId: "application-example", stage: "interview_invited", note: "" },
+      time,
+    );
+    expect(s.applications.find((a) => a.id === "application-example")?.stage).toBe(
+      "interview_invited",
+    );
+  });
+  it("blocks the invitation until a work example with answers is rated", () => {
+    let s = as(withCard(), "employer-brightlabs");
+    const invite = {
+      type: "stage" as const,
+      applicationId: "application-anna",
+      stage: "interview_invited" as const,
+      note: "",
+    };
+    expect(() => transition(s, invite, time)).toThrow("Najpierw oceń przykład");
+    s = transition(s, review, time);
+    s = transition(s, invite, time);
+    expect(s.applications.find((a) => a.id === "application-anna")?.stage).toBe(
+      "interview_invited",
+    );
+  });
+  it("keeps the legacy draft shape when the card is empty and stores partial text otherwise", () => {
+    const s = as(initialState(), "candidate-anna");
+    const base = {
+      type: "draft" as const,
+      jobId: s.jobs[0].id,
+      notes: "",
+      generated: "",
+      answer: "x",
+    };
+    const empty = transition(s, {
+      ...base,
+      contribution: { ...Object.fromEntries(Object.keys(card).map((k) => [k, ""])) } as typeof card,
+    });
+    expect(empty.drafts.at(-1)!.contribution).toBeUndefined();
+    const partial = transition(s, { ...base, contribution: { ...card, mistake: "krótki" } });
+    expect(partial.drafts.at(-1)!.contribution!.mistake).toBe("krótki");
+  });
+  it("fixes a criterion at 1 when the candidate left that answer empty", () => {
+    const s = as(withCard({ ...card, mistake: "" }), "employer-brightlabs");
+    const out = transition(s, { ...review, honesty: 3 }, time);
+    expect(out.applications.at(-1)!.review).toMatchObject({ own: 3, verification: 2, honesty: 1 });
   });
 });

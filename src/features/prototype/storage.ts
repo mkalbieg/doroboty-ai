@@ -63,3 +63,16 @@ export function saveState(storage: StoragePort | null, state: State) {
     );
   }
 }
+/**
+ * State written by another tab of the same browser (a `storage` event for STORAGE_KEY).
+ * Returns null when the change cannot be adopted: removed key, invalid or oversized data.
+ * The caller keeps its current state in that case.
+ */
+export function adoptExternalState(newValue: string | null): State | null {
+  if (newValue === null) return null;
+  try {
+    return parseState(newValue);
+  } catch {
+    return null;
+  }
+}

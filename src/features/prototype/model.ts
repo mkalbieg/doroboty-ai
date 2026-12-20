@@ -11,6 +11,88 @@ const id = z
 const shortText = z.string().trim().min(1).max(200);
 const text = z.string().trim().max(12000);
 export const MIN_APPLICATION_ANSWER_LENGTH = 20;
+export const MAX_CONTRIBUTION_ANSWER_LENGTH = 1200;
+export const contributionQuestions = [
+  {
+    key: "own",
+    label: "Co zrobiłeś(aś) Ty, a co zrobił agent?",
+    hint: "Opisz podział pracy na jednym konkretnym przykładzie.",
+  },
+  {
+    key: "decision",
+    label: "Jaką decyzję podjąłeś(aś) i dlaczego?",
+    hint: "Wybierz decyzję, która zmieniła wynik, i napisz, co ją uzasadniało.",
+  },
+  {
+    key: "verification",
+    label: "Jak sprawdzałeś(aś) pracę agenta?",
+    hint: "Co dokładnie porównywałeś(aś), jak często i z czym.",
+  },
+  {
+    key: "mistake",
+    label: "Jaki błąd popełniłeś(aś) i jak go zauważyłeś(aś)?",
+    hint: "Własny błąd, nie błąd agenta. Napisz, co go ujawniło.",
+  },
+  {
+    key: "differently",
+    label: "Co zrobiłbyś(abyś) teraz inaczej?",
+    hint: "Jedna konkretna zmiana w sposobie pracy.",
+  },
+] as const;
+export type ContributionKey = (typeof contributionQuestions)[number]["key"];
+const contributionAnswer = z.string().trim().max(MAX_CONTRIBUTION_ANSWER_LENGTH);
+const submittedContributionAnswer = contributionAnswer.refine(
+  (value) => value === "" || value.length >= MIN_APPLICATION_ANSWER_LENGTH,
+  { message: "Odpowiedź jest za krótka." },
+);
+const contributionFields = {
+  own: contributionAnswer,
+  decision: contributionAnswer,
+  verification: contributionAnswer,
+  mistake: contributionAnswer,
+  differently: contributionAnswer,
+};
+/** Draft cards may hold partial text; a submitted card has empty or complete answers. */
+export const contributionDraftSchema = z.object(contributionFields);
+export const contributionSchema = z.object({
+  own: submittedContributionAnswer,
+  decision: submittedContributionAnswer,
+  verification: submittedContributionAnswer,
+  mistake: submittedContributionAnswer,
+  differently: submittedContributionAnswer,
+});
+export type Contribution = z.infer<typeof contributionSchema>;
+export const emptyContribution = (): Contribution => ({
+  own: "",
+  decision: "",
+  verification: "",
+  mistake: "",
+  differently: "",
+});
+export function answeredCount(card: Contribution | undefined) {
+  return card ? contributionQuestions.filter(({ key }) => card[key].trim() !== "").length : 0;
+}
+const score13 = z.number().int().min(1).max(3);
+export const reviewCriteria = [
+  { key: "own", label: "Wkład własny", hint: "Czy widać, co zrobił(a) kandydat(ka), a co agent." },
+  {
+    key: "verification",
+    label: "Weryfikacja",
+    hint: "Czy kandydat(ka) sprawdzał(a) pracę agenta.",
+  },
+  { key: "honesty", label: "Uczciwość o błędzie", hint: "Czy błąd jest konkretny i własny." },
+] as const;
+export const reviewScoreLabels = { 1: "brak dowodu", 2: "częściowo", 3: "konkretnie" } as const;
+export const believedLabels = { yes: "tak", partly: "częściowo", no: "nie" } as const;
+/** Employer judgement saved before inviting; the match score stays hidden until it exists. */
+export const reviewSchema = z.object({
+  own: score13,
+  verification: score13,
+  honesty: score13,
+  believed: z.enum(["yes", "partly", "no"]),
+  at: z.iso.datetime(),
+});
+export type Review = z.infer<typeof reviewSchema>;
 const companySchema = z.object({
   id,
   slug: id,
@@ -95,7 +177,7 @@ export const stageLabels: Record<Stage, string> = {
   hired: "Zatrudnienie",
 };
 export const nextStages: Record<Stage, Stage[]> = {
-  submitted: ["reviewed", "rejected"],
+  submitted: ["reviewed", "interview_invited", "rejected"],
   reviewed: ["interview_invited", "rejected"],
   interview_invited: ["first_conversation_held", "rejected"],
   first_conversation_held: ["continued", "rejected"],
@@ -117,6 +199,8 @@ const applicationSchema = z.object({
   generatedAnswer: text,
   score: z.number().int().min(0).max(100),
   summary: text,
+  contribution: contributionSchema.optional(),
+  review: reviewSchema.optional(),
   stage: z.enum(stages),
   events: z
     .array(z.object({ stage: z.enum(stages), at: z.iso.datetime(), note: text }))
@@ -129,6 +213,7 @@ const draftSchema = z.object({
   notes: text,
   generated: text,
   answer: text,
+  contribution: contributionDraftSchema.optional(),
 });
 export const stateSchema = z
   .object({
@@ -201,7 +286,14 @@ export type Action =
   | { type: "select_person"; id: string | null }
   | { type: "profile"; value: z.infer<typeof profileSchema> }
   | { type: "toggle_saved"; jobId: string }
-  | { type: "draft"; jobId: string; notes: string; generated: string; answer: string }
+  | {
+      type: "draft";
+      jobId: string;
+      notes: string;
+      generated: string;
+      answer: string;
+      contribution?: z.input<typeof contributionDraftSchema>;
+    }
   | {
       type: "submit";
       jobId: string;
@@ -209,6 +301,15 @@ export type Action =
       generated: string;
       answer: string;
       consent: boolean;
+      contribution?: z.input<typeof contributionSchema>;
+    }
+  | {
+      type: "review";
+      applicationId: string;
+      own: number;
+      verification: number;
+      honesty: number;
+      believed: Review["believed"];
     }
   | { type: "stage"; applicationId: string; stage: Stage; note: string }
   | { type: "withdraw"; applicationId: string }
@@ -246,6 +347,13 @@ export function initialState(): State {
   });
   return stateSchema.parse(state);
 }
+const hasAnswers = (card: z.input<typeof contributionDraftSchema>) =>
+  Object.values(card).some((value) => value.trim() !== "");
+/** The review is a pre-decision judgement, so it is only open before an invitation. */
+export const reviewable = (stage: Stage) => stage === "submitted" || stage === "reviewed";
+/** Blind rule: with an unrated contribution card the employer does not see the match score. */
+export const scoreHidden = (a: Pick<Application, "contribution" | "review">) =>
+  answeredCount(a.contribution) > 0 && !a.review;
 export function publishedJobs(state: State): JobWithCompany[] {
   return state.jobs
     .filter((x) => x.publicationStatus === "published")
@@ -288,7 +396,16 @@ export function transition(
     else s.saved.push({ candidateId: p.id, jobId: action.jobId });
   } else if (action.type === "draft") {
     const p = candidate();
-    const draft = draftSchema.parse({ candidateId: p.id, ...action });
+    const draft = draftSchema.parse({
+      candidateId: p.id,
+      jobId: action.jobId,
+      notes: action.notes,
+      generated: action.generated,
+      answer: action.answer,
+      // Keep the legacy draft shape unless the candidate actually wrote something in the card.
+      contribution:
+        action.contribution && hasAnswers(action.contribution) ? action.contribution : undefined,
+    });
     s.drafts = s.drafts.filter((x) => !(x.candidateId === p.id && x.jobId === action.jobId));
     s.drafts.push(draft);
   } else if (action.type === "submit") {
@@ -312,11 +429,34 @@ export function transition(
         generatedAnswer: action.generated,
         score: p.exampleScore,
         summary: p.exampleSummary,
+        contribution:
+          action.contribution && hasAnswers(action.contribution)
+            ? contributionSchema.parse(action.contribution)
+            : undefined,
         stage: "submitted",
         events: [{ stage: "submitted", at: now, note: "" }],
       }),
     );
     s.drafts = s.drafts.filter((x) => !(x.candidateId === p.id && x.jobId === job.id));
+  } else if (action.type === "review") {
+    const p = employer();
+    const application = s.applications.find((x) => x.id === action.applicationId);
+    if (!application || application.companyId !== p.companyId)
+      return fail("Nie znaleziono aplikacji.");
+    if (!application.contribution || answeredCount(application.contribution) === 0)
+      return fail("Ta aplikacja nie zawiera przykładu pracy z AI.");
+    if (application.review) fail("Ocena przykładu pracy z AI została już zapisana.");
+    if (!reviewable(application.stage)) fail("Ocenę zapisuje się przed zaproszeniem na rozmowę.");
+    // A criterion without a candidate answer is always 1, so "no answer" never looks like "weak answer".
+    const card = application.contribution;
+    const scored = (value: number, answer: string) => (answer.trim() === "" ? 1 : value);
+    application.review = reviewSchema.parse({
+      own: scored(action.own, card.own),
+      verification: scored(action.verification, card.verification),
+      honesty: scored(action.honesty, card.mistake),
+      believed: action.believed,
+      at: now,
+    });
   } else if (action.type === "stage" || action.type === "withdraw") {
     const application = s.applications.find((x) => x.id === action.applicationId);
     if (!application) return fail("Nie znaleziono aplikacji.");
@@ -332,6 +472,10 @@ export function transition(
       const p = employer();
       if (application.companyId !== p.companyId || !nextStages[application.stage].includes(stage))
         fail("Ta zmiana etapu nie jest dostępna.");
+      // The work example can only be rated before the invitation, so inviting first would
+      // leave Match Score hidden with no way to rate. Rate, then invite.
+      if (stage === "interview_invited" && scoreHidden(application))
+        fail("Najpierw oceń przykład pracy z AI, potem zaproś na rozmowę.");
     }
     application.stage = stage;
     application.events.push({ stage, at: now, note: action.type === "stage" ? action.note : "" });

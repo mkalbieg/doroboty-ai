@@ -129,6 +129,11 @@ export function PrivacyPage() {
           scenariusz, w tym notatki.
         </p>
         <p>
+          Przy awarii aplikacji zapisuje się lokalnie tylko kod błędu, jego typ, adres widoku i czas
+          (do 20 ostatnich wpisów). Nie zawiera treści komunikatu ani Twoich danych i nie jest
+          wysyłany.
+        </p>
+        <p>
           Możesz usunąć zmiany przyciskiem „Resetuj scenariusz” w ustawieniach lub wyczyścić dane
           witryny w przeglądarce. Hosting może prowadzić własne logi dostępu.
         </p>

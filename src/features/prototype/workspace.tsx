@@ -10,7 +10,16 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { JobCard } from "@/features/jobs/job-card";
 import { ApplicationOfferPreview } from "@/features/jobs/application-offer-preview";
 import { usePrototype } from "./store";
-import { currentPerson, publishedJobs, stageLabels, MIN_APPLICATION_ANSWER_LENGTH } from "./model";
+import {
+  currentPerson,
+  publishedJobs,
+  stageLabels,
+  scoreHidden,
+  emptyContribution,
+  MIN_APPLICATION_ANSWER_LENGTH,
+  type Contribution,
+} from "./model";
+import { ContributionFields, firstContributionProblem } from "./contribution-card";
 import { PageTitle, Empty, NotFound, Notice } from "./shell";
 import { CvAttachment } from "./cv-attachment";
 import { MatchScore } from "./match-score";
@@ -239,6 +248,10 @@ export function ApplyPage() {
   const notes = draft?.notes ?? "";
   const generated = draft?.generated ?? "";
   const [answer, setAnswer] = useState(draft?.answer ?? "");
+  const [card, setCard] = useState<Contribution>({
+    ...emptyContribution(),
+    ...draft?.contribution,
+  });
   const [consent, setConsent] = useState(false);
   const [message, setMessage] = useState("");
   const [attempted, setAttempted] = useState(false);
@@ -277,11 +290,26 @@ export function ApplyPage() {
       answerInput.current?.focus();
       return;
     }
+    const invalid = firstContributionProblem(card);
+    if (invalid) {
+      document.getElementById(`contribution-${invalid.key}`)?.focus();
+      return;
+    }
     if (!consent) {
       document.getElementById("application-consent")?.focus();
       return;
     }
-    if (run({ type: "submit", jobId: job!.id, notes, generated, answer, consent })) {
+    if (
+      run({
+        type: "submit",
+        jobId: job!.id,
+        notes,
+        generated,
+        answer,
+        consent,
+        contribution: card,
+      })
+    ) {
       submittedOnce.current = true;
       setSubmitted(true);
       if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -352,6 +380,15 @@ export function ApplyPage() {
                 : `Minimum ${MIN_APPLICATION_ANSWER_LENGTH} znaków. Obecnie: ${answerLength}.`}
             </p>
           </section>
+          <ContributionFields
+            value={card}
+            disabled={submitted}
+            attempted={attempted}
+            onChange={(next) => {
+              setCard(next);
+              setConsent(false);
+            }}
+          />
           <div className="application-form-section application-submit">
             <label className="application-consent">
               <Checkbox
@@ -387,7 +424,16 @@ export function ApplyPage() {
                 disabled={submitted}
                 variant="outline"
                 onClick={() => {
-                  if (run({ type: "draft", jobId: job.id, notes, generated, answer }))
+                  if (
+                    run({
+                      type: "draft",
+                      jobId: job.id,
+                      notes,
+                      generated,
+                      answer,
+                      contribution: card,
+                    })
+                  )
                     setMessage("Szkic został zapisany.");
                 }}
               >
@@ -452,9 +498,15 @@ export function ApplicationsPage({ employer = false }: { employer?: boolean }) {
                   </p>
                   <p>{stageLabels[a.stage]}</p>
                 </div>
-                <MatchScore score={a.score} />
+                {employer && scoreHidden(a) ? (
+                  <span className="record-caption">Przykład pracy z AI czeka na ocenę</span>
+                ) : (
+                  <MatchScore score={a.score} />
+                )}
               </div>
-              {employer && <p className="mt-4 text-muted-foreground">{a.summary}</p>}
+              {employer && !scoreHidden(a) && (
+                <p className="mt-4 text-muted-foreground">{a.summary}</p>
+              )}
             </article>
           ))
         ) : (

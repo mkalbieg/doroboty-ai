@@ -4,7 +4,8 @@ import { ProcessTimeline } from "@/components/process-timeline";
 import { RecordSheet } from "@/components/record-sheet";
 import { CvAttachment } from "./cv-attachment";
 import { MatchScore } from "./match-score";
-import { stageLabels, type Application, type Stage } from "./model";
+import { scoreHidden, stageLabels, type Application, type Stage } from "./model";
+import { ContributionView } from "./contribution-card";
 
 type RecordEvent = { stage: Stage; at: string; note?: string };
 const dateFormat = new Intl.DateTimeFormat("pl-PL", {
@@ -24,7 +25,16 @@ export function ApplicationRecord({
 }: {
   application: Pick<
     Application,
-    "candidateId" | "candidateName" | "jobTitle" | "stage" | "answer" | "cv" | "score" | "summary"
+    | "candidateId"
+    | "candidateName"
+    | "jobTitle"
+    | "stage"
+    | "answer"
+    | "cv"
+    | "score"
+    | "summary"
+    | "contribution"
+    | "review"
   >;
   companyName: string;
   audience: "candidate" | "employer";
@@ -37,6 +47,7 @@ export function ApplicationRecord({
   const title = candidate ? application.jobTitle : application.candidateName;
   const context = candidate ? application.candidateName : application.jobTitle;
   const submitted = history[0];
+  const blind = !candidate && scoreHidden(application);
   return (
     <article className="recruiting-record">
       <header className="recruiting-header">
@@ -55,7 +66,13 @@ export function ApplicationRecord({
           <span className="record-stage" tabIndex={-1} ref={statusRef}>
             {stageLabels[application.stage]}
           </span>
-          <MatchScore score={application.score} />
+          {blind ? (
+            <span className="record-caption">
+              Match Score ukryty do czasu oceny przykładu pracy z AI
+            </span>
+          ) : (
+            <MatchScore score={application.score} />
+          )}
           {submitted && (
             <span>
               Złożona:{" "}
@@ -75,6 +92,7 @@ export function ApplicationRecord({
                 <>
                   <h3>Przesłana aplikacja</h3>
                   <p>{application.answer}</p>
+                  <ContributionView card={application.contribution} />
                 </>
               ),
             },
@@ -110,10 +128,12 @@ export function ApplicationRecord({
               }))}
             />
           </section>
-          <section className="record-summary" aria-labelledby="summary-heading">
-            <h2 id="summary-heading">Podsumowanie</h2>
-            <p>{application.summary}</p>
-          </section>
+          {!blind && (
+            <section className="record-summary" aria-labelledby="summary-heading">
+              <h2 id="summary-heading">Podsumowanie</h2>
+              <p>{application.summary}</p>
+            </section>
+          )}
         </aside>
       </div>
     </article>

@@ -15,6 +15,7 @@ import {
   ApplicationDetail,
 } from "./workspace";
 import { EmployerJobs, EmployerJobEditor, CompanyEditor } from "./employer";
+import { MeasurementPage } from "./measurement-page";
 import { SettingsPage, PrivacyPage } from "./settings";
 import { CasePage } from "./case";
 function AppRoutes() {
@@ -130,6 +131,14 @@ function AppRoutes() {
           element={
             <RequireRole role="employer">
               <ApplicationDetail employer />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="app/pomiar"
+          element={
+            <RequireRole role="employer">
+              <MeasurementPage />
             </RequireRole>
           }
         />
